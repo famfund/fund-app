@@ -143,6 +143,8 @@ function askForm(title, fields, submit = 'تأكيد', note = '', check = null) 
   return dialog({ title, body, onOpen: d => {
     for (const f of fields) if (f.type === 'dateparts') { const h = $('#f_' + f.n, d), ps = ['d', 'm', 'y'].map(k => $('#f_' + f.n + '_' + k, d)), u = () => { const [dd, mm, yy] = ps.map(p => p.value); h.value = dd && mm && yy ? yy + '-' + mm + '-' + dd : ''; }; ps.forEach(p => p.addEventListener('change', u)); }
     for (const f of fields) if (f.live) { const el = $('#f_' + f.n, d), out = $('#lv_' + f.n, d), u = () => { out.textContent = f.live(el.value); }; el.addEventListener('input', u); el.addEventListener('change', u); u(); }
+    /* رسالة الخطأ تخص آخر محاولة إرسال، فتُخفى عند تعديل أي خانة */
+    for (const ev of ['input', 'change']) $('form', d).addEventListener(ev, () => { $('#dlgErr', d).hidden = true; });
     $('form', d).addEventListener('submit', async e => {
       e.preventDefault(); const out = {};
       for (const f of fields) { const el = $('#f_' + f.n, d); out[f.n] = f.type === 'check' ? el.checked : f.type === 'file' ? (el.files[0] || null) : el.value.trim(); }
