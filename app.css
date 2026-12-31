@@ -286,4 +286,5 @@ a.mm:hover,a.mm:focus-visible{transform:scale(1.25);outline:2px solid var(--ink)
 body:has(.side-foot) #ver{display:none}
 .ver-in{font-size:10.5px;opacity:.75;margin-inline-start:8px}
 @media print{#ver{display:none}}
+.callout[hidden] { display: none; }
 

@@ -73,13 +73,13 @@ ACT.regOpen = async () => {
   'إرسال طلب الانتساب', 'يُراجع طلبك من مجلس الأمناء، وعند الاعتماد يُخصَّص لك رقم عضوية وكلمة مرور مؤقتة. لا يُحصَّل أي مبلغ عبر هذه الشاشة؛ تُسدَّد رسوم التأسيس عبر مشرف مجموعتك.',
   v => api('POST', '/api/apply', { name: v.name, group_id: v.group_id, national_id: v.national_id, phone: v.phone, birth_date: v.birth_date, email: v.email, iban: v.iban, shares: +v.shares, note: v.note }));
   if (!v) return; const r = v._result;
-  await dialog({ title: 'تم استلام طلبك', body: `<div class="callout green">${ico('check').s}<div>رقم طلبك: <b dir="ltr" style="user-select:all">${esc(r.id)}</b> · الفئة: <b>${esc(r.tier)}</b> · رسوم التأسيس: <b>${esc(r.fee)}</b> ريال<br><small>احتفظ برقم الطلب ورقم جوالك لمتابعة الحالة من «متابعة طلب الانتساب». سيصلك رقم العضوية وكلمة المرور المؤقتة من مجلس الأمناء بعد الاعتماد.</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
+  await dialog({ title: 'تم استلام طلبك', body: `<div class="callout green">${ico('check').s}<div>رقم طلبك: <b dir="ltr" style="user-select:all">${esc(r.id)}</b> · الفئة: <b>${esc(r.tier)}</b> · رسوم التأسيس: <b>${esc(r.fee)}</b> ريال<br><small>احتفظ برقم الطلب ورقم جوالك لمتابعة الحالة من «متابعة طلب الانتساب». بعد الاعتماد يصلك رقم العضوية وكلمة المرور المؤقتة بالبريد الإلكتروني أو من مجلس الأمناء.</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
 };
 ACT.regTrack = async () => {
   const v = await askForm('متابعة طلب الانتساب', [{ n: 'id', label: 'رقم الطلب', req: true }, { n: 'phone', label: 'رقم الجوال المسجّل في الطلب', req: true }], 'عرض الحالة'); if (!v) return;
   try {
     const r = await api('POST', '/api/apply/status', { id: v.id, phone: v.phone });
-    const st = r.status === 'approved' ? `<div class="callout green">${ico('check').s}<div><b>تم اعتماد طلبك.</b> رقم عضويتك: <b dir="ltr" style="user-select:all">${esc(r.member_id)}</b><br><small>كلمة المرور المؤقتة تُسلَّم لك من مجلس الأمناء أو مشرف مجموعتك، وتُغيَّر عند أول دخول.</small></div></div>`
+    const st = r.status === 'approved' ? `<div class="callout green">${ico('check').s}<div><b>تم اعتماد طلبك.</b> رقم عضويتك: <b dir="ltr" style="user-select:all">${esc(r.member_id)}</b><br><small>تصلك كلمة المرور المؤقتة بالبريد الإلكتروني أو من مجلس الأمناء، وتُغيَّر عند أول دخول. تفقّد مجلد الرسائل غير المرغوبة أيضاً.</small></div></div>`
       : r.status === 'rejected' ? `<div class="callout red"><div><b>لم يُقبل الطلب.</b><br>السبب: ${esc(r.decision_note || '—')}</div></div>` : `<div class="callout"><div><b>طلبك قيد المراجعة</b> لدى مجلس الأمناء.</div></div>`;
     await dialog({ title: 'طلب الانتساب رقم ' + r.id, body: `<p>${esc(r.name)}</p>${st}<div class="dlg-actions"><button class="btn primary" data-close>إغلاق</button></div>` });
   } catch (e) { toast(e.message, 'err'); }

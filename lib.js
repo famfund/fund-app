@@ -112,6 +112,8 @@ document.addEventListener('click', e => {
   if (!a || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault(); viewFile(a.getAttribute('href'), (a.textContent || '').trim() || a.getAttribute('title') || 'عرض المرفق');
 });
+/* نتيجة إرسال بيانات الدخول إلى بريد العضو (داخل نافذة كلمة المرور) */
+const mailLine = m => !m ? '' : '<br>' + (m.status === 'sent' ? `<b>${m.redirected ? 'موقع الاختبار — أُرسلت إلى بريد الصندوق بدل العضو:' : 'أُرسلت إلى بريد العضو:'}</b> <span dir="ltr">${esc(m.to)}</span>` : m.status === 'failed' ? `<b style="color:var(--no)">لم تُرسل بالبريد:</b> ${esc(m.error)} — سلّمها للعضو بنفسك.` : m.status === 'none' ? 'لا يوجد بريد مسجّل للعضو — سلّمها له بنفسك.' : 'لم تُرسل بالبريد: اربط بريد الصندوق من «إعدادات الإشعارات» ليصل العضو تلقائياً.');
 function dialog({ title, body, actions = true, wide = false, onOpen }) {
   return new Promise(resolve => {
     let d = $('#dlg'); if (d) d.remove();
@@ -310,7 +312,7 @@ const AUD_ACT = {
   'request.create': 'تقديم طلب قرض', 'request.recommend': 'توصية المشرف بطلب قرض', 'request.approve': 'اعتماد طلب قرض', 'request.reject': 'رفض طلب قرض', 'request.cancel': 'إلغاء طلب قرض',
   'rules.v2': 'تطبيق قواعد الصندوق الجديدة', 'settings.notify': 'تعديل إعدادات الإشعارات', 'settings.update': 'تعديل إعدادات الصندوق',
   'shares.request': 'تقديم طلب تغيير أسهم', 'shares.forward': 'رفع طلب الأسهم لمجلس الأمناء', 'shares.approve': 'اعتماد طلب تغيير أسهم', 'shares.reject': 'رفض طلب تغيير أسهم', 'shares.cancel': 'إلغاء طلب تغيير أسهم',
-  'supervisor.create': 'إضافة مشرف', 'supervisor.delete': 'حذف مشرف', 'admin.create': 'إنشاء حساب مجلس الأمناء', 'supervisor_change.request': 'طلب تغيير مشرف', 'supervisor_change.approve': 'اعتماد تغيير مشرف', 'supervisor_change.reject': 'رفض تغيير مشرف', 'supervisor_change.cancel': 'إلغاء طلب تغيير مشرف', 'system.reset': 'البدء من جديد (مسح البيانات)', 'telegram.config': 'ضبط بوت Telegram', 'telegram.invite': 'إرسال دعوة Telegram', 'telegram.remove': 'فصل حساب Telegram',
+  'supervisor.create': 'إضافة مشرف', 'supervisor.delete': 'حذف مشرف', 'admin.create': 'إنشاء حساب مجلس الأمناء', 'supervisor_change.request': 'طلب تغيير مشرف', 'supervisor_change.approve': 'اعتماد تغيير مشرف', 'supervisor_change.reject': 'رفض تغيير مشرف', 'supervisor_change.cancel': 'إلغاء طلب تغيير مشرف', 'system.reset': 'البدء من جديد (مسح البيانات)', 'mail.config': 'ربط بريد الصندوق', 'mail.remove': 'إزالة بريد الصندوق', 'telegram.config': 'ضبط بوت Telegram', 'telegram.invite': 'إرسال دعوة Telegram', 'telegram.remove': 'فصل حساب Telegram',
   'user.avatar_set': 'تغيير الصورة الشخصية', 'user.avatar_remove': 'حذف الصورة الشخصية', 'user.disable': 'تعطيل مستخدم', 'user.enable': 'تفعيل مستخدم', 'user.reset_password': 'إعادة تعيين كلمة مرور',
   'withdrawal.request': 'طلب انسحاب', 'withdrawal.approve': 'اعتماد انسحاب', 'withdrawal.reject': 'رفض انسحاب', 'withdrawal.dues_receipt': 'إصدار سند مستحقات الانسحاب'
 };

@@ -81,7 +81,7 @@ ACT.newMember = async () => {
     sharesField(1), { n: 'join_date', label: 'تاريخ الالتحاق', type: 'date', value: todayStr() }], 'إضافة', 'رسوم التأسيس تُحدَّد تلقائياً: 300 ريال حتى 10 أسهم، و500 ريال من 11 إلى 30 سهماً. الاشتراك الشهري 100 ريال للسهم.');
   if (!v) return;
   const r = await api('POST', '/api/members', { name: v.name, group_id: v.group_id, shares: +v.shares, join_date: v.join_date, phone: v.phone, national_id: v.national_id, birth_date: v.birth_date, email: v.email, iban: v.iban });
-  await dialog({ title: 'تمت الإضافة', body: `<div class="callout green">${ico('check').s}<div>رقم العضوية: <b>${esc(r.id)}</b> · الفئة: <b>${esc(r.tier)}</b> · رسوم التأسيس: <b>${r.fee}</b> ريال<br>كلمة المرور المؤقتة: <b dir="ltr" style="user-select:all">${esc(r.initial_password)}</b><br><small>تُعرض مرة واحدة فقط — سلّمها للعضو، وسيُطلب منه تغييرها عند أول دخول. لا يُصرف له قرض قبل مرور ${S.settings.wait_new_months || 3} أشهر على التحاقه.</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
+  await dialog({ title: 'تمت الإضافة', body: `<div class="callout green">${ico('check').s}<div>رقم العضوية: <b>${esc(r.id)}</b> · الفئة: <b>${esc(r.tier)}</b> · رسوم التأسيس: <b>${r.fee}</b> ريال<br>كلمة المرور المؤقتة: <b dir="ltr" style="user-select:all">${esc(r.initial_password)}</b><br><small>تُعرض مرة واحدة فقط، وسيُطلب منه تغييرها عند أول دخول. لا يُصرف له قرض قبل مرور ${S.settings.wait_new_months || 3} أشهر على التحاقه.${mailLine(r.mail)}</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
   nav('member', r.id);
 };
 
@@ -273,7 +273,7 @@ ACT.rejoinMember = async el => {
   const m = el && el.dataset && el.dataset.id ? (await api('GET', '/api/members/' + el.dataset.id)).member : PF.f.member;
   const v = await askForm('إعادة تسجيل عضو منسحب', [sharesField(m.shares || 1), { n: 'phone', label: 'رقم الجوال', req: true, value: m.phone || '' }, { n: 'file', label: 'حوالة رسوم التأسيس (اختياري — PNG أو JPG أو PDF)', type: 'file', full: true }], 'إعادة التسجيل', 'يعود العضو نشطاً بتاريخ التحاق جديد ورسوم تأسيس جديدة، ولا يُصرف له قرض إلا بعد ' + (S.settings.wait_rejoin_months || 6) + ' أشهر.', async v => { const att = await uploadFile(v.file); return api('POST', '/api/members/' + m.id + '/rejoin', { shares: +v.shares, phone: v.phone, attachment_id: att ? att.id : undefined }); });
   if (!v) return; const r = v._result;
-  await dialog({ title: 'تمت إعادة التسجيل', body: `<div class="callout green">${ico('check').s}<div>كلمة المرور المؤقتة: <b dir="ltr" style="user-select:all">${esc(r.initial_password)}</b><br><small>يحق له الاقتراض ابتداءً من ${ddate(r.eligible_from)}.</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
+  await dialog({ title: 'تمت إعادة التسجيل', body: `<div class="callout green">${ico('check').s}<div>كلمة المرور المؤقتة: <b dir="ltr" style="user-select:all">${esc(r.initial_password)}</b><br><small>يحق له الاقتراض ابتداءً من ${ddate(r.eligible_from)}.${mailLine(r.mail)}</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
   rerender();
 };
 ACT.reqShares = async () => {
@@ -289,7 +289,7 @@ ACT.resetPw = async () => {
   const m = PF.f.member, ok = await confirmBox('كلمة مرور جديدة', 'سيُنشأ رمز مؤقت جديد وتُنهى جلسات العضو الحالية. المتابعة؟'); if (!ok) return;
   const us = (await api('GET', '/api/users')).users.find(u => u.member_id === m.id); if (!us) throw new Error('لا يوجد حساب لهذا العضو');
   const r = await api('POST', '/api/users/' + us.id + '/reset');
-  await dialog({ title: 'كلمة المرور المؤقتة', body: `<div class="callout green">${ico('key').s}<div>اسم المستخدم: <b>${esc(r.username)}</b><br>كلمة المرور: <b dir="ltr" style="user-select:all">${esc(r.password)}</b><br><small>تُعرض مرة واحدة فقط.</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
+  await dialog({ title: 'كلمة المرور المؤقتة', body: `<div class="callout green">${ico('key').s}<div>اسم المستخدم: <b>${esc(r.username)}</b><br>كلمة المرور: <b dir="ltr" style="user-select:all">${esc(r.password)}</b><br><small>تُعرض مرة واحدة فقط.${mailLine(r.mail)}</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
 };
 const stmtRows = () => PF.st.rows.map(r => [ddate(r.date), KINDS[r.kind] || r.kind, r.description, r.savings_delta || '', r.fee_delta || '', r.loan_delta || '', r.savings_bal, r.fee_bal, r.loan_bal]);
 const stmtCols = ['التاريخ', 'النوع', 'البيان', 'الادخار (+/−)', 'رسوم التأسيس (+/−)', 'القروض (+/−)', 'رصيد الادخار', 'رصيد الرسوم', 'رصيد القروض'];

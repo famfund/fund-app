@@ -216,7 +216,7 @@ PAGES.users = {
         { k: 'x', t: '', sort: false, r: r => r.username === 'admin' && S.user.username !== 'admin' ? html`<span class="hint">الحساب الأساسي — محمي</span>` : html`<button class="btn sm ghost" data-act="uReset" data-id="${r.id}">كلمة مرور جديدة</button> ${r.member_status === 'withdrawn' ? html`<button class="btn sm primary" data-act="rejoinMember" data-id="${r.member_id}">إعادة تسجيل العضو</button>` : html`<button class="btn sm ghost" data-act="uToggle" data-id="${r.id}" data-on="${r.active ? 0 : 1}">${r.active ? 'تعطيل' : 'تفعيل'}</button>`}` }] })}</div>`;
   }
 };
-ACT.uReset = async el => { if (!await confirmBox('كلمة مرور جديدة', 'سيُنشأ رمز مؤقت جديد ويُلزم المستخدم بتغييره، وتُنهى جلساته.')) return; const r = await api('POST', '/api/users/' + el.dataset.id + '/reset'); await dialog({ title: 'كلمة المرور المؤقتة', body: `<div class="callout green">${ico('key').s}<div>اسم المستخدم: <b>${esc(r.username)}</b><br>كلمة المرور: <b dir="ltr" style="user-select:all">${esc(r.password)}</b><br><small>تُعرض مرة واحدة فقط.</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` }); };
+ACT.uReset = async el => { if (!await confirmBox('كلمة مرور جديدة', 'سيُنشأ رمز مؤقت جديد ويُلزم المستخدم بتغييره، وتُنهى جلساته.')) return; const r = await api('POST', '/api/users/' + el.dataset.id + '/reset'); await dialog({ title: 'كلمة المرور المؤقتة', body: `<div class="callout green">${ico('key').s}<div>اسم المستخدم: <b>${esc(r.username)}</b><br>كلمة المرور: <b dir="ltr" style="user-select:all">${esc(r.password)}</b><br><small>تُعرض مرة واحدة فقط.${mailLine(r.mail)}</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` }); };
 ACT.uToggle = async el => { await api('POST', '/api/users/' + el.dataset.id + '/active', { active: el.dataset.on === '1' }); toast('تم التحديث'); rerender(); };
 
 /* ===== الإعدادات والنسخ الاحتياطي ===== */
@@ -337,7 +337,7 @@ ACT.appApprove = async el => {
   const v = await askForm('اعتماد طلب الانتساب', [{ n: 'group_id', label: 'المجموعة', type: 'select', req: true, full: true, value: a.group_id, opts: groups.map(g => [g.id, g.name + ' — ' + g.supervisor_name]) }],
     'اعتماد وإنشاء العضو', `${a.name} · ${a.shares} سهم (${tierOf(a.shares).name}) · رسوم التأسيس ${feeFor(a.shares)} ريال.`); if (!v) return;
   const r = await api('POST', '/api/applications/' + a.id + '/approve', { group_id: v.group_id });
-  await dialog({ title: 'تم اعتماد العضو', body: `<div class="callout green">${ico('check').s}<div>رقم العضوية: <b>${esc(r.id)}</b> · الفئة: <b>${esc(r.tier)}</b> · رسوم التأسيس: <b>${r.fee}</b> ريال<br>كلمة المرور المؤقتة: <b dir="ltr" style="user-select:all">${esc(r.initial_password)}</b><br><small>تُعرض مرة واحدة فقط — سلّمها للعضو (جوال: ${esc(a.phone)}).</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
+  await dialog({ title: 'تم اعتماد العضو', body: `<div class="callout green">${ico('check').s}<div>رقم العضوية: <b>${esc(r.id)}</b> · الفئة: <b>${esc(r.tier)}</b> · رسوم التأسيس: <b>${r.fee}</b> ريال<br>كلمة المرور المؤقتة: <b dir="ltr" style="user-select:all">${esc(r.initial_password)}</b><br><small>تُعرض مرة واحدة فقط (جوال العضو: ${esc(a.phone)}).${mailLine(r.mail)}</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
   rerender(); refreshBadges();
 };
 ACT.appReject = async el => {
@@ -349,16 +349,21 @@ ACT.appReject = async el => {
 PAGES.notifset = {
   title: 'إعدادات الإشعارات', roles: ['admin'],
   async render() {
-    const [{ prefs, channels, kinds }, { users }, { rows: mlog }, tg] = await Promise.all([api('GET', '/api/notify-settings'), api('GET', '/api/users'), api('GET', '/api/notify-log'), api('GET', '/api/telegram')]);
+    const [{ prefs, channels, kinds }, { users }, { rows: mlog }, tg, ml] = await Promise.all([api('GET', '/api/notify-settings'), api('GET', '/api/users'), api('GET', '/api/notify-log'), api('GET', '/api/telegram'), api('GET', '/api/mail')]);
     const rcp = users.filter(u => u.active && ['member', 'supervisor'].includes(u.role) && u.member_status !== 'withdrawn'), nm = u => (u.display_name || u.username) + ' — ' + (u.role === 'supervisor' ? 'مشرف' : 'عضو ' + (u.member_id || ''));
     const box = (c, k, on) => html`<td class="ck"><label class="sw"><input type="checkbox" data-nc="${c}" ${raw(k ? 'data-nk="' + k + '"' : '')} ${raw(on ? 'checked' : '')}><span></span></label></td>`;
-    return html`<div class="callout">${ico('bell')}<div><b>تفعيل أو تعطيل قنوات الإرسال.</b> الصف العلوي مفتاح عام لكل قناة، وبقية الصفوف لكل نوع إشعار. لا يُرسل الإشعار عبر قناة إلا إذا كانت مفعّلة في المفتاح العام وفي صف نوعه. <b>داخل التطبيق</b> يعمل فعلياً الآن. أما <b>البريد وSMS وWhatsApp وTelegram</b> فتُحفظ تفضيلاتها هنا، ولا يبدأ الإرسال عبرها إلا بعد ربط مزوّد الخدمة (بوابة رسائل أو بوت) في مرحلة لاحقة.</div></div>
+    return html`<div class="callout">${ico('bell')}<div><b>تفعيل أو تعطيل قنوات الإرسال.</b> الصف العلوي مفتاح عام لكل قناة، وبقية الصفوف لكل نوع إشعار. لا يُرسل الإشعار عبر قناة إلا إذا كانت مفعّلة في المفتاح العام وفي صف نوعه. <b>داخل التطبيق</b> يعمل دائماً، و<b>Telegram</b> يعمل بعد ربط البوت أدناه. أما <b>البريد</b> فيرسل حالياً بيانات الدخول فقط بعد ربط بريد الصندوق أدناه، ولا يتأثر بمفاتيح هذا الجدول. و<b>SMS</b> غير مربوط بعد.</div></div>
     <div class="card"><div class="card-h"><h3>قنوات الإرسال</h3><button class="btn primary sm" data-act="saveNotif">${ico('check')} حفظ</button></div>
     <div class="twrap"><table class="t-table" id="notifTbl"><thead><tr><th>نوع الإشعار</th>${channels.map(c => html`<th class="ck">${c[1]}</th>`)}</tr></thead><tbody>
       <tr class="master"><td><b>تفعيل القناة (مفتاح عام)</b></td>${channels.map(c => box(c[0], '', prefs.channels[c[0]]))}</tr>
       ${kinds.map(k => html`<tr><td>${k[1]}</td>${channels.map(c => box(c[0], k[0], prefs.kinds[k[0]][c[0]]))}</tr>`)}
     </tbody></table></div>
     <p class="hint" style="margin-top:10px">تعطيل «داخل التطبيق» لنوع معيّن يعني ألا يصل هذا النوع إلى مركز الإشعارات ولا إلى الجرس. ننصح بإبقاء إشعارات العمليات المالية والطلبات مفعّلة.</p></div>
+    <div class="card"><div class="card-h"><h3>بريد الصندوق</h3>${ml.configured ? badge('ok', 'مفعّل — ' + ml.address) : badge('wait', 'غير مفعّل')}</div>
+      <p class="hint" style="margin:0 0 10px">عند تفعيله يصل العضو بريد فيه رقم العضوية وكلمة المرور المؤقتة عند اعتماد عضويته، وعند إصدار كلمة مرور جديدة له. ١) استخدم حساب Gmail خاصاً بالصندوق وفعّل فيه «التحقق بخطوتين». ٢) أنشئ «كلمة مرور تطبيق» من <b dir="ltr">myaccount.google.com/apppasswords</b>. ٣) الصقها هنا؛ تصل رسالة تجريبية إلى البريد نفسه ثم يُحفظ. تُحفظ في الخادم فقط ولا تظهر بعد ذلك.</p>
+      ${ml.test_site ? html`<div class="callout" style="margin-bottom:10px"><div>في موقع الاختبار تصل كل الرسائل إلى بريد الصندوق نفسه، لا إلى الأعضاء.</div></div>` : ''}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="fld" style="flex:1;min-width:220px;margin:0"><label for="ml_addr">عنوان Gmail</label><input id="ml_addr" type="email" dir="ltr" autocomplete="off" value="${ml.address}"></div><div class="fld" style="flex:1;min-width:220px;margin:0"><label for="ml_pw">كلمة مرور التطبيق</label><input id="ml_pw" type="password" autocomplete="new-password" placeholder="${ml.configured ? '•••••••• (محفوظة)' : '16 حرفاً'}"></div>
+      <button class="btn primary" data-act="saveMail">${ico('check')} تجربة وحفظ</button>${ml.configured ? html`<button class="btn ghost" data-act="rmMail">إزالة</button>` : ''}</div><div id="mlErr" class="callout red" hidden style="margin-top:10px"></div></div>
     <div class="card"><div class="card-h"><h3>ربط Telegram</h3>${tg.configured ? badge('ok', 'مفعّل' + (tg.bot ? ' — @' + tg.bot : '')) : badge('wait', 'غير مفعّل')}</div>
       <p class="hint" style="margin:0 0 10px">١) أنشئ بوتاً من @BotFather في Telegram وانسخ الرمز (Token). ٢) الصقه هنا واحفظ — يُحفظ في الخادم فقط ولا يظهر بعد ذلك. ٣) يربط كل مستخدم حسابه من قائمة اسمه ← «ربط Telegram». المرتبطون حالياً: <b>${fmt(tg.linked)}</b>.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="fld" style="flex:1;min-width:260px;margin:0"><label>رمز البوت (Bot Token)</label><input id="tg_tok" type="password" autocomplete="off" placeholder="${tg.configured ? '•••••••• (محفوظ — الصق رمزاً جديداً لتغييره)' : '123456789:AA…'}"></div>
@@ -391,6 +396,12 @@ ACT.sendNotif = async (el) => {
   finally { el.disabled = false; }
 };
 
+ACT.saveMail = async el => {
+  const err = $('#mlErr'); err.hidden = true; el.disabled = true;
+  try { const r = await api('POST', '/api/mail', { address: $('#ml_addr').value, password: $('#ml_pw').value }); toast('فُعّل البريد — وصلت رسالة تجريبية إلى ' + r.address); await rerender(); }
+  catch (e) { err.textContent = e.message; err.hidden = false; } finally { el.disabled = false; }
+};
+ACT.rmMail = async () => { if (!await confirmBox('إزالة بريد الصندوق', 'لن تصل الأعضاء بيانات الدخول بالبريد حتى يُربط بريد من جديد.', 'إزالة')) return; await api('POST', '/api/mail/remove'); toast('أُزيل البريد'); rerender(); };
 ACT.saveTg = async el => {
   const err = $('#tgErr'); err.hidden = true; const token = $('#tg_tok').value.trim();
   if (!token) { err.textContent = 'الصق رمز البوت أولاً'; err.hidden = false; return; }
