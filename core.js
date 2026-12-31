@@ -67,11 +67,12 @@ ACT.regOpen = async () => {
     { n: 'phone', label: 'رقم الجوال', req: true, hint: 'مثال: 05XXXXXXXX' },
     { n: 'birth_date', label: 'تاريخ الميلاد', type: 'dateparts' },
     { n: 'email', label: 'البريد الإلكتروني', type: 'email', req: true },
-    { n: 'iban', label: 'رقم الآيبان', req: true, full: true, hint: 'SA متبوعة بـ 22 رقماً' },
+    { n: 'iban', label: 'رقم الآيبان', req: true, full: true, scan: true, hint: 'SA متبوعة بـ 22 رقماً. أو أضف صورة الآيبان (اختياري) ليُقرأ الرقم منها على جهازك دون رفعها' },
+    { ...bankField(), req: true },
     sharesField(1),
     { n: 'note', label: 'ملاحظة لمجلس الأمناء (اختياري)', type: 'textarea', full: true }],
   'إرسال طلب الانتساب', 'يُراجع طلبك من مجلس الأمناء، وعند الاعتماد يُخصَّص لك رقم عضوية وكلمة مرور مؤقتة. لا يُحصَّل أي مبلغ عبر هذه الشاشة؛ تُسدَّد رسوم التأسيس عبر مشرف مجموعتك.',
-  v => api('POST', '/api/apply', { name: v.name, group_id: v.group_id, national_id: v.national_id, phone: v.phone, birth_date: v.birth_date, email: v.email, iban: v.iban, shares: +v.shares, note: v.note }));
+  v => api('POST', '/api/apply', { name: v.name, group_id: v.group_id, national_id: v.national_id, phone: v.phone, birth_date: v.birth_date, email: v.email, iban: v.iban, bank: v.bank, shares: +v.shares, note: v.note }));
   if (!v) return; const r = v._result;
   await dialog({ title: 'تم استلام طلبك', body: `<div class="callout green">${ico('check').s}<div>رقم طلبك: <b dir="ltr" style="user-select:all">${esc(r.id)}</b> · الفئة: <b>${esc(r.tier)}</b> · رسوم التأسيس: <b>${esc(r.fee)}</b> ريال<br><small>احتفظ برقم الطلب ورقم جوالك لمتابعة الحالة من «متابعة طلب الانتساب». بعد الاعتماد يصلك رقم العضوية وكلمة المرور المؤقتة بالبريد الإلكتروني أو من مجلس الأمناء.</small></div></div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>` });
 };

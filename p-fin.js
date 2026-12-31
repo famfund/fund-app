@@ -327,7 +327,7 @@ PAGES.applications = {
     <div class="card">${table('applications', { rows: APPS, pageSize: 20, sort: 'id', dir: -1, exportName: 'طلبات الانتساب', placeholder: 'بحث بالاسم أو الجوال', empty: 'لا توجد طلبات انتساب',
       cols: [{ k: 'id', t: '#' }, { k: 'name', t: 'الاسم', cls: 'nowrap' }, { k: 'phone', t: 'الجوال', cls: 'nowrap' }, { k: 'national_id', t: 'الهوية', cls: 'nowrap' }, { k: 'group_id', t: 'المجموعة', r: r => r.group_id ? 'م' + r.group_id : '—' },
         { k: 'shares', t: 'الأسهم', num: true, r: r => r.shares + ' — ' + tierOf(r.shares).name }, { k: 'created_at', t: 'التاريخ', r: r => ddate(r.created_at.slice(0, 10)) },
-        { k: 'note', t: 'ملاحظة', r: r => r.note || '—' },
+        { k: 'bank', t: 'البنك', r: r => r.bank || '—' }, { k: 'note', t: 'ملاحظة', r: r => r.note || '—' },
         { k: 'status', t: 'الحالة', r: r => r.status === 'pending' ? badge('wait', 'قيد المراجعة') : r.status === 'approved' ? badge('ok', 'معتمد ' + r.member_id) : badge('no', 'مرفوض') },
         { k: 'act', t: 'إجراء', sort: false, r: r => r.status === 'pending' ? html`<button class="btn sm primary" data-act="appApprove" data-id="${r.id}">اعتماد</button> <button class="btn sm ghost" data-act="appReject" data-id="${r.id}">رفض</button>` : (r.decision_note || '—') }] })}</div>`;
   }
@@ -350,9 +350,9 @@ PAGES.notifset = {
   title: 'إعدادات الإشعارات', roles: ['admin'],
   async render() {
     const [{ prefs, channels, kinds }, { users }, { rows: mlog }, tg, ml] = await Promise.all([api('GET', '/api/notify-settings'), api('GET', '/api/users'), api('GET', '/api/notify-log'), api('GET', '/api/telegram'), api('GET', '/api/mail')]);
-    const rcp = users.filter(u => u.active && ['member', 'supervisor'].includes(u.role) && u.member_status !== 'withdrawn'), nm = u => (u.display_name || u.username) + ' — ' + (u.role === 'supervisor' ? 'مشرف' : 'عضو ' + (u.member_id || ''));
+    const rcp = users.filter(u => u.active && ['member', 'supervisor'].includes(u.role) && u.member_status !== 'withdrawn'), nm = u => (u.display_name || u.username) + ' — ' + (u.role === 'supervisor' ? 'مشرف' : 'عضو ' + (u.member_id || '')), rcGroups = [...new Set(rcp.filter(u => u.role === 'member' && u.group_id).map(u => u.group_id))].sort();
     const box = (c, k, on) => html`<td class="ck"><label class="sw"><input type="checkbox" data-nc="${c}" ${raw(k ? 'data-nk="' + k + '"' : '')} ${raw(on ? 'checked' : '')}><span></span></label></td>`;
-    return html`<div class="callout">${ico('bell')}<div><b>تفعيل أو تعطيل قنوات الإرسال.</b> الصف العلوي مفتاح عام لكل قناة، وبقية الصفوف لكل نوع إشعار. لا يُرسل الإشعار عبر قناة إلا إذا كانت مفعّلة في المفتاح العام وفي صف نوعه. <b>داخل التطبيق</b> يعمل دائماً، و<b>Telegram</b> يعمل بعد ربط البوت أدناه. أما <b>البريد</b> فيرسل حالياً بيانات الدخول فقط بعد ربط بريد الصندوق أدناه، ولا يتأثر بمفاتيح هذا الجدول. و<b>SMS</b> غير مربوط بعد.</div></div>
+    return html`<div class="callout">${ico('bell')}<div><b>تفعيل أو تعطيل قنوات الإرسال.</b> الصف العلوي مفتاح عام لكل قناة، وبقية الصفوف لكل نوع إشعار. لا يُرسل الإشعار عبر قناة إلا إذا كانت مفعّلة في المفتاح العام وفي صف نوعه. <b>داخل التطبيق</b> يعمل دائماً، و<b>Telegram</b> يعمل بعد ربط البوت أدناه. أما <b>البريد</b> فيعمل بعد ربط بريد الصندوق أدناه: بيانات الدخول تُرسل دائماً، ورسائل «إرسال رسالة» تحتاج تفعيل المفتاح العام للبريد. الإشعارات التلقائية في هذا الجدول لا تُرسل بالبريد بعد. و<b>SMS</b> غير مربوط بعد.</div></div>
     <div class="card"><div class="card-h"><h3>قنوات الإرسال</h3><button class="btn primary sm" data-act="saveNotif">${ico('check')} حفظ</button></div>
     <div class="twrap"><table class="t-table" id="notifTbl"><thead><tr><th>نوع الإشعار</th>${channels.map(c => html`<th class="ck">${c[1]}</th>`)}</tr></thead><tbody>
       <tr class="master"><td><b>تفعيل القناة (مفتاح عام)</b></td>${channels.map(c => box(c[0], '', prefs.channels[c[0]]))}</tr>
@@ -368,11 +368,14 @@ PAGES.notifset = {
       <p class="hint" style="margin:0 0 10px">١) أنشئ بوتاً من @BotFather في Telegram وانسخ الرمز (Token). ٢) الصقه هنا واحفظ — يُحفظ في الخادم فقط ولا يظهر بعد ذلك. ٣) يربط كل مستخدم حسابه من قائمة اسمه ← «ربط Telegram». المرتبطون حالياً: <b>${fmt(tg.linked)}</b>.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div class="fld" style="flex:1;min-width:260px;margin:0"><label>رمز البوت (Bot Token)</label><input id="tg_tok" type="password" autocomplete="off" placeholder="${tg.configured ? '•••••••• (محفوظ — الصق رمزاً جديداً لتغييره)' : '123456789:AA…'}"></div>
       <button class="btn primary" data-act="saveTg">${ico('check')} حفظ وتفعيل</button>${tg.configured ? html`<button class="btn" data-act="inviteTg">${ico('msg')} إرسال دعوات الربط</button>` : ''}${tg.configured ? html`<button class="btn ghost" data-act="rmTg">إزالة الرمز</button>` : ''}</div><div id="tgErr" class="callout red" hidden style="margin-top:10px"></div></div>
-    <div class="card"><h3>إرسال رسالة</h3><form id="nsForm" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:start" onsubmit="return false"><div class="fld" style="grid-column:1/-1"><label>نص الرسالة</label><textarea id="ns_msg" rows="3" maxlength="500" placeholder="اكتب نص الرسالة…"></textarea></div>
-      <div class="fld"><label>المستلم (عضو أو مشرف)</label><select id="ns_user"><option value="">— اختر —</option>${rcp.map(u => html`<option value="${u.id}">${nm(u)}</option>`)}</select></div>
-      <div class="fld"><label>قناة الإرسال</label><select id="ns_ch">${channels.map(c => html`<option value="${c[0]}">${c[1]}</option>`)}</select></div>
-      <div class="fld" style="align-self:end"><button class="btn primary" data-act="sendNotif">${ico('check')} إرسال</button></div></form>
-      <div id="nsErr" class="callout red" hidden></div></div>
+    <div class="card"><h3>إرسال رسالة</h3><div id="nsForm" style="display:grid;gap:12px"><div class="fld" style="margin:0"><label for="ns_msg">نص الرسالة</label><textarea id="ns_msg" rows="3" maxlength="500" placeholder="اكتب نص الرسالة…"></textarea></div>
+      <div class="fld" style="margin:0"><label for="rcQ">المستلمون (واحد أو أكثر)</label>
+        <div class="rc-bar"><input id="rcQ" type="search" placeholder="بحث بالاسم أو رقم العضوية" autocomplete="off"><select id="rcG" aria-label="تصفية المستلمين"><option value="">الجميع</option><option value="mem">الأعضاء فقط</option><option value="sup">المشرفون فقط</option>${rcGroups.map(g => html`<option value="${g}">أعضاء المجموعة ${g}</option>`)}</select>
+          <button type="button" class="btn sm" data-act="rcSel">تحديد كل الظاهرين</button><button type="button" class="btn sm ghost" data-act="rcClr">إلغاء التحديد</button></div>
+        <div class="rc-list" id="rcList">${rcp.map(u => html`<label data-r="${u.role}" data-g="${u.group_id || ''}"><input type="checkbox" value="${u.id}"> ${nm(u)}</label>`)}<p class="hint" id="rcNone" hidden>لا توجد نتائج</p></div><small id="rcN" aria-live="polite">لم يُحدد أحد</small></div>
+      <div class="rc-send"><div class="fld" style="margin:0"><label for="ns_ch">قناة الإرسال</label><select id="ns_ch">${channels.map(c => html`<option value="${c[0]}">${c[1]}</option>`)}</select></div>
+      <button type="button" class="btn primary" data-act="sendNotif">${ico('check')} إرسال</button></div></div>
+      <div id="nsErr" class="callout red" hidden style="margin-top:12px"></div></div>
     <div class="card"><h3>سجل الرسائل المرسلة</h3>${table('mlog', { rows: mlog, search: false, pageSize: 15, exportName: 'سجل الرسائل', empty: 'لم تُرسل رسائل بعد',
       cols: [{ k: 'created_at', t: 'التاريخ', cls: 'nowrap', r: r => ddate(r.created_at) }, { k: 'recipient', t: 'المستلم' }, { k: 'channel', t: 'القناة', r: r => (channels.find(c => c[0] === r.channel) || [0, r.channel])[1] }, { k: 'message', t: 'الرسالة', r: r => html`<span style="white-space:pre-wrap">${r.message}</span>` },
         { k: 'status', t: 'الحالة', r: r => r.status === 'sent' ? badge('ok', 'أُرسلت') : r.status === 'manual' ? badge('wait', 'فُتح واتساب للإرسال اليدوي') : html`${badge('no', 'لم تُرسل')}<div class="hint">${r.error || ''}</div>` }, { k: 'sent_by', t: 'بواسطة' }] })}</div>`;
@@ -384,17 +387,39 @@ ACT.saveNotif = async () => {
   await api('PUT', '/api/notify-settings', b); toast('حُفظت إعدادات الإشعارات');
 };
 
+/* قائمة المستلمين: البحث والتصفية يخفيان الأسماء فقط، ويبقى المحدد محدداً */
+const rcAll = () => [...document.querySelectorAll('#rcList label')], rcPicked = () => rcAll().filter(l => l.firstElementChild.checked);
+const rcCount = () => { const n = rcPicked().length; $('#rcN').textContent = n ? 'المحدد: ' + n : 'لم يُحدد أحد'; };
+const rcFilter = () => { const q = $('#rcQ').value.trim(), g = $('#rcG').value; let n = 0; for (const l of rcAll()) { l.hidden = !((!q || l.textContent.includes(q)) && (!g || (g === 'sup' ? l.dataset.r === 'supervisor' : l.dataset.r === 'member' && (g === 'mem' || l.dataset.g === g)))); if (!l.hidden) n++; } $('#rcNone').hidden = n > 0; };
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#nsForm')) $('#nsErr').hidden = true; if (e.target.id === 'rcQ' || e.target.id === 'rcG') rcFilter(); else if (e.target.closest && e.target.closest('#rcList')) rcCount(); });
+ACT.rcSel = () => { for (const l of rcAll()) if (!l.hidden) l.firstElementChild.checked = true; $('#nsErr').hidden = true; rcCount(); };
+ACT.rcClr = () => { for (const l of rcAll()) l.firstElementChild.checked = false; rcCount(); };
 ACT.sendNotif = async (el) => {
-  const err = $('#nsErr'); err.hidden = true;
-  const b = { message: $('#ns_msg').value.trim(), user_id: $('#ns_user').value, channel: $('#ns_ch').value };
-  if (!b.user_id) { err.textContent = 'اختر المستلم من القائمة'; err.hidden = false; return; }
-  if (!b.message) { err.textContent = 'اكتب نص الرسالة'; err.hidden = false; return; }
+  const err = $('#nsErr'), show = m => { const x = $('#nsErr'); x.textContent = m; x.hidden = false; }; err.hidden = true;
+  const picked = rcPicked().map(l => ({ id: +l.firstElementChild.value, name: l.textContent.trim() })), message = $('#ns_msg').value.trim(), channel = $('#ns_ch').value;
+  if (!message) return show('اكتب نص الرسالة');
+  if (!picked.length) return show('حدّد مستلماً واحداً على الأقل');
+  const restore = ids => { $('#ns_msg').value = message; $('#ns_ch').value = channel; for (const l of rcAll()) l.firstElementChild.checked = ids.includes(+l.firstElementChild.value); rcCount(); };
+  if (channel === 'whatsapp') return waList(picked, message, show);
+  if (picked.length > 1 && !await confirmBox('إرسال الرسالة', 'ستُرسل الرسالة عبر «' + $('#ns_ch').selectedOptions[0].textContent + '». عدد المستلمين: ' + picked.length + '. المتابعة؟', 'إرسال')) return;
   el.disabled = true;
-  const wa = b.channel === 'whatsapp' ? window.open('', '_blank') : null; if (wa) wa.opener = null;
-  try { const r = await api('POST', '/api/notify-send', b); if (r.link) { if (wa) wa.location.href = r.link; else window.open(r.link, '_blank'); toast('فُتح واتساب برسالة جاهزة — اضغط «إرسال» هناك'); } else toast('أُرسلت الرسالة'); $('#ns_msg').value = ''; rerender(); }
-  catch (e) { if (wa) wa.close(); await rerender(); $('#ns_msg').value = b.message; $('#ns_user').value = b.user_id; $('#ns_ch').value = b.channel; const e2 = $('#nsErr'); e2.textContent = e.message; e2.hidden = false; }
-  finally { el.disabled = false; }
+  try {
+    const r = await api('POST', '/api/notify-send', { message, channel, user_ids: picked.map(x => x.id) }); await rerender();
+    if (r.failed.length) { restore(r.failed.map(x => x.id)); show('وصلت إلى ' + r.sent + '، ولم تصل إلى ' + r.failed.length + ' (بقوا محددين): ' + r.failed.slice(0, 10).map(x => x.name + ' — ' + x.error).join('؛ ') + (r.failed.length > 10 ? '؛ والبقية في سجل الرسائل' : '')); }
+    else toast(r.sent === 1 ? 'أُرسلت الرسالة' : 'أُرسلت الرسالة — عدد المستلمين: ' + r.sent);
+  } catch (e) { show(e.message); } finally { el.disabled = false; }
 };
+/* واتساب يفتح محادثة جاهزة لكل مستلم، ويضغط المدير «إرسال» فيها بنفسه */
+async function waList(picked, message, show) {
+  const open = async id => {
+    const w = window.open('', '_blank'); if (w) w.opener = null;
+    try { const r = await api('POST', '/api/notify-send', { message, channel: 'whatsapp', user_id: id }); if (w) w.location.href = r.link; else window.open(r.link, '_blank'); } catch (e) { if (w) w.close(); throw e; }
+  };
+  if (picked.length === 1) { try { await open(picked[0].id); toast('فُتح واتساب برسالة جاهزة — اضغط «إرسال» هناك'); await rerender(); } catch (e) { show(e.message); } return; }
+  await dialog({ title: 'إرسال عبر واتساب', body: `<p class="hint">لا يسمح واتساب بالإرسال الجماعي من هنا. افتح محادثة كل مستلم، والرسالة جاهزة فيها، ثم اضغط «إرسال» هناك.</p><div class="rc-list">${picked.map(x => `<div class="wa-row"><span>${esc(x.name)}</span><button type="button" class="btn sm" data-wa="${x.id}">فتح</button></div>`).join('')}</div><div class="dlg-actions"><button class="btn primary" data-close>تم</button></div>`,
+    onOpen: d => d.querySelectorAll('[data-wa]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; try { await open(+b.dataset.wa); b.textContent = 'فُتحت ✓'; } catch (e) { b.previousElementSibling.insertAdjacentHTML('beforeend', `<small style="display:block;color:var(--no)">${esc(e.message)}</small>`); } })) });
+  await rerender();
+}
 
 ACT.saveMail = async el => {
   const err = $('#mlErr'); err.hidden = true; el.disabled = true;
